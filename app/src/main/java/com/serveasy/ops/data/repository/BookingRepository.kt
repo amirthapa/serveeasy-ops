@@ -3,6 +3,8 @@ package com.serveasy.ops.data.repository
 import android.content.Context
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import com.google.firebase.crashlytics.ktx.crashlytics
+import com.google.firebase.ktx.Firebase
 import com.google.gson.Gson
 import com.serveasy.ops.data.local.dao.BookingDao
 import com.serveasy.ops.data.local.dao.PendingActionDao
@@ -60,6 +62,7 @@ class BookingRepository @Inject constructor(
         bookingDao.upsertAll(entities)
         Result.success(Unit)
     } catch (e: HttpException) {
+        runCatching { Firebase.crashlytics.recordException(e) }
         Result.failure(Exception("Server error ${e.code()}: ${e.message()}"))
     } catch (e: IOException) {
         Result.failure(Exception("No network connection"))
@@ -107,6 +110,7 @@ class BookingRepository @Inject constructor(
                     ?: "Conflict: booking was already updated by someone else"
                 Result.failure(ConflictException(serverMessage))
             } else {
+                runCatching { Firebase.crashlytics.recordException(e) }
                 Result.failure(Exception("Server error ${e.code()}: ${e.message()}"))
             }
 

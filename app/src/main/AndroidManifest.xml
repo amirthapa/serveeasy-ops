@@ -58,12 +58,12 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- Firebase Messaging Service (declared in Block 17) -->
-        <!-- <service android:name=".service.ServeEasyFirebaseService" android:exported="false">
+        <!-- Firebase Messaging Service -->
+        <service android:name=".service.ServeEasyFirebaseService" android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
-        </service> -->
+        </service>
 
     </application>
 

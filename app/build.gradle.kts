@@ -11,9 +11,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    // Uncomment after adding google-services.json (Block 17):
-    // alias(libs.plugins.google.services)
-    // alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -129,11 +128,14 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
 
-    // Firebase (comment out until google-services.json is added in Block 17)
-    // implementation(platform(libs.firebase.bom))
-    // implementation(libs.firebase.messaging.ktx)
-    // implementation(libs.firebase.crashlytics.ktx)
-    // implementation(libs.firebase.analytics.ktx)
+    // Firebase — libraries compile without google-services.json.
+    // To activate FCM/Crashlytics/Analytics at runtime:
+    //   1. Add app/google-services.json from Firebase Console
+    //   2. Uncomment the two plugin lines at the top of this file
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging.ktx)
+    implementation(libs.firebase.crashlytics.ktx)
+    implementation(libs.firebase.analytics.ktx)
 
     // Security
     implementation(libs.androidx.security.crypto)

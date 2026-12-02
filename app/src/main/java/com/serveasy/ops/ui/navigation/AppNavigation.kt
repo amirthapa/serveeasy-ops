@@ -15,6 +15,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.serveasy.ops.ui.auth.LoginScreen
+import com.serveasy.ops.ui.bookings.detail.BookingDetailScreen
+import com.serveasy.ops.ui.bookings.list.BookingListScreen
+import com.serveasy.ops.ui.dashboard.DashboardScreen
+import com.serveasy.ops.ui.map.MapScreen
 
 /**
  * Root navigation graph for the entire app.
@@ -52,20 +57,32 @@ fun AppNavigation(
 
         // ── Login ─────────────────────────────────────────────────────────────
         composable(Routes.LOGIN) {
-            // Replaced by LoginScreen in Block 11
-            PlaceholderScreen("Login")
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate(Routes.DASHBOARD) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
+                }
+            )
         }
 
         // ── Dashboard ─────────────────────────────────────────────────────────
         composable(Routes.DASHBOARD) {
-            // Replaced by DashboardScreen in Block 12
-            PlaceholderScreen("Dashboard")
+            DashboardScreen(
+                onNavigateToBookings = { navController.navigate(Routes.BOOKINGS) },
+                onNavigateToMap = { navController.navigate(Routes.MAP) },
+                onNavigateToCatalogue = { navController.navigate(Routes.FLUTTER_CATALOGUE) }
+            )
         }
 
         // ── Booking List ──────────────────────────────────────────────────────
         composable(Routes.BOOKINGS) {
-            // Replaced by BookingListScreen in Block 13
-            PlaceholderScreen("Bookings")
+            BookingListScreen(
+                onBookingClick = { id ->
+                    navController.navigate(Routes.bookingDetailPath(id))
+                },
+                onBack = { navController.popBackStack() }
+            )
         }
 
         // ── Booking Detail (with argument + deep link) ─────────────────────────
@@ -81,18 +98,18 @@ fun AppNavigation(
             deepLinks = listOf(
                 navDeepLink { uriPattern = Routes.BOOKING_DETAIL_DEEP_LINK }
             )
-        ) { backStackEntry ->
-            val bookingId = backStackEntry.arguments
-                ?.getString(Routes.ARG_BOOKING_ID)
-                .orEmpty()
-            // Replaced by BookingDetailScreen in Block 13
-            PlaceholderScreen("Booking Detail — id: $bookingId")
+        ) {
+            BookingDetailScreen(
+                onBack = { navController.popBackStack() }
+            )
         }
 
         // ── Map ───────────────────────────────────────────────────────────────
         composable(Routes.MAP) {
-            // Replaced by MapScreen in Block 16
-            PlaceholderScreen("Map")
+            MapScreen(
+                onBookingClick = { id -> navController.navigate(Routes.bookingDetailPath(id)) },
+                onBack = { navController.popBackStack() }
+            )
         }
 
         // ── Flutter Service Catalogue ─────────────────────────────────────────

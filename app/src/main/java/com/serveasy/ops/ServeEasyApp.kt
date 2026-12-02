@@ -1,10 +1,13 @@
 package com.serveasy.ops
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.serveasy.ops.data.mock.MockApiServer
+import com.serveasy.ops.service.ServeEasyFirebaseService
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -25,12 +28,29 @@ class ServeEasyApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         enableStrictModeInDebug()
+        createNotificationChannels()
         startMockServerIfNeeded()
     }
 
     override fun onTerminate() {
         mockApiServer?.stop()
         super.onTerminate()
+    }
+
+    private fun createNotificationChannels() {
+        val manager = getSystemService(NotificationManager::class.java)
+        listOf(
+            NotificationChannel(
+                ServeEasyFirebaseService.CHANNEL_NEW_BOOKING,
+                "New Bookings",
+                NotificationManager.IMPORTANCE_HIGH
+            ),
+            NotificationChannel(
+                ServeEasyFirebaseService.CHANNEL_CANCELLED,
+                "Booking Cancellations",
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        ).forEach { manager.createNotificationChannel(it) }
     }
 
     private fun startMockServerIfNeeded() {

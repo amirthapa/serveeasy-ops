@@ -1,7 +1,11 @@
 package com.serveasy.ops.data.repository
 
+import com.google.firebase.crashlytics.ktx.crashlytics
+import com.google.firebase.ktx.Firebase
+import com.serveasy.ops.BuildConfig
 import com.serveasy.ops.data.remote.api.AuthApi
 import com.serveasy.ops.data.remote.api.LoginRequest
+import com.serveasy.ops.data.remote.websocket.BookingWebSocketManager
 import com.serveasy.ops.data.security.TokenStore
 import com.serveasy.ops.domain.model.User
 import com.serveasy.ops.domain.model.UserRole
@@ -13,8 +17,8 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepository @Inject constructor(
     private val authApi: AuthApi,
-    private val tokenStore: TokenStore
-    // BookingWebSocketManager injected in Block 14 — wired in after WS is implemented
+    private val tokenStore: TokenStore,
+    private val bookingWebSocketManager: BookingWebSocketManager
 ) {
 
     /**
@@ -57,7 +61,7 @@ class AuthRepository @Inject constructor(
         // Persist the token securely — survives process death and app restart
         tokenStore.saveToken(response.access_token)
 
-        // TODO Block 14: bookingWebSocketManager.connect(wsUrl)
+        bookingWebSocketManager.connect(BuildConfig.WS_URL)
 
         Result.success(
             User(
@@ -72,9 +76,13 @@ class AuthRepository @Inject constructor(
         when (e.code()) {
             401 -> Result.failure(Exception("Invalid email or password"))
             403 -> Result.failure(Exception("Your account does not have access to this app"))
-            else -> Result.failure(Exception("Login failed: server error ${e.code()}"))
+            else -> {
+                runCatching { Firebase.crashlytics.recordException(e) }
+                Result.failure(Exception("Login failed: server error ${e.code()}"))
+            }
         }
     } catch (e: IOException) {
+        runCatching { Firebase.crashlytics.recordException(e) }
         Result.failure(Exception("No network connection. Please check your internet and try again."))
     }
 
@@ -87,7 +95,7 @@ class AuthRepository @Inject constructor(
      */
     fun logout() {
         tokenStore.clearToken()
-        // TODO Block 14: bookingWebSocketManager.disconnect()
+        bookingWebSocketManager.disconnect()
     }
 
     fun isLoggedIn(): Boolean = tokenStore.hasToken()
