@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.serveasy.ops.data.mock.MockApiServer
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -13,6 +14,9 @@ class ServeEasyApp : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    // Null in staging — only instantiated in mock flavor
+    private var mockApiServer: MockApiServer? = null
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -21,6 +25,19 @@ class ServeEasyApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         enableStrictModeInDebug()
+        startMockServerIfNeeded()
+    }
+
+    override fun onTerminate() {
+        mockApiServer?.stop()
+        super.onTerminate()
+    }
+
+    private fun startMockServerIfNeeded() {
+        // BuildConfig.FLAVOR is "mock" or "staging" — set by productFlavors in build.gradle.kts
+        if (BuildConfig.FLAVOR == "mock") {
+            mockApiServer = MockApiServer().also { it.start() }
+        }
     }
 
     private fun enableStrictModeInDebug() {
