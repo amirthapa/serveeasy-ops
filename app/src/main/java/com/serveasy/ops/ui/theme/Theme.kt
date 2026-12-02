@@ -1,54 +1,42 @@
 package com.serveasy.ops.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary           = Blue40,
+    secondary         = BlueGrey40,
+    tertiary          = Orange40,
+    primaryContainer  = Blue80,
+    secondaryContainer = BlueGrey80,
+    tertiaryContainer = Orange80
 )
 
+private val DarkColorScheme = darkColorScheme(
+    primary           = Blue80,
+    secondary         = BlueGrey80,
+    tertiary          = Orange80,
+    primaryContainer  = Blue40,
+    secondaryContainer = BlueGrey40,
+    tertiaryContainer = Orange40
+)
+
+/**
+ * App-wide Material 3 theme.
+ *
+ * Dynamic color is intentionally disabled so that status colours
+ * (Pending=amber, Confirmed=blue, InProgress=orange, etc.) remain
+ * consistent across all Android versions and device manufacturers.
+ */
 @Composable
-fun ServeEasyOpsTheme(
+fun ServeEasyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,

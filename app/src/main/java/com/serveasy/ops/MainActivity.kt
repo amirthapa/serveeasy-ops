@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.serveasy.ops.data.security.TokenStore
 import com.serveasy.ops.ui.navigation.AppNavigation
+import com.serveasy.ops.ui.navigation.Routes
 import com.serveasy.ops.ui.theme.ServeEasyTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ServeEasyTheme {
                 AppNavigation(
-                    startDestination = if (tokenStore.hasToken()) "dashboard" else "login",
+                    startDestination = if (tokenStore.hasToken()) Routes.DASHBOARD else Routes.LOGIN,
                     intent = intent
                 )
             }
