@@ -1,0 +1,26 @@
+  # Secret keys — NEVER commit                                                  
+  local.properties                                                              
+  google-services.json                                                          
+  *.jks                                                                         
+  *.keystore                                                                    
+                  
+  # Android generated
+  /build
+  /app/build
+  /.gradle
+  /captures
+  .cxx/
+
+  # IDE                                                                         
+  /.idea
+  *.iml                                                                         
+  .DS_Store       
+
+  # Flutter                                                                     
+  flutter_catalogue/.dart_tool/
+  flutter_catalogue/build/                                                      
+  flutter_catalogue/.flutter-plugins
+  flutter_catalogue/.flutter-plugins-dependencies
+
+# Planning
+plan.md
