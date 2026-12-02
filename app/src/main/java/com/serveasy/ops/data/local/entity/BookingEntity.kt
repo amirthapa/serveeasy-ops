@@ -8,14 +8,14 @@ import com.serveasy.ops.domain.model.BookingStatus
 data class BookingEntity(
     @PrimaryKey val id: String,
     val customerName: String,
-    val customerPhone: String,
+    val customerPhone: String = "",
     val serviceName: String,
     val serviceSlot: String,
     val address: String,
-    val lat: Double,
-    val lng: Double,
-    val notes: String,
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+    val notes: String? = null,          // nullable to match domain model and DTO
     val status: BookingStatus,
-    val statusHistoryJson: String, // JSON-encoded list of StatusHistoryEntry
+    val statusHistoryJson: String = "[]",   // JSON array — default to empty array
     val lastUpdated: String
 )
