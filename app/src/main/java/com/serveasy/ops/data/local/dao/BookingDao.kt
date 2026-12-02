@@ -23,6 +23,10 @@ interface BookingDao {
     @Query("SELECT * FROM bookings WHERE id = :id")
     fun observeById(id: String): Flow<BookingEntity?>
 
+    // One-shot read for optimistic updates — does NOT observe changes
+    @Query("SELECT * FROM bookings WHERE id = :id")
+    suspend fun getById(id: String): BookingEntity?
+
     @Query("SELECT COUNT(*) FROM bookings WHERE status = :status")
     fun observeCountByStatus(status: BookingStatus): Flow<Int>
 
