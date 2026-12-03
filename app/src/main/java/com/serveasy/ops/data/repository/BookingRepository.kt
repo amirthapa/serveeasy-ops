@@ -108,8 +108,13 @@ class BookingRepository
                 Result.success(Unit)
             } catch (e: HttpException) {
                 if (e.code() == 409) {
-                    // Conflict — server state diverged. Caller should roll back UI
-                    // and show the conflict dialog.
+                    // Conflict — server state diverged. Fetch the authoritative booking so
+                    // Room (and all observers) immediately reflects the real current status,
+                    // not the stale pre-attempt state.
+                    runCatching {
+                        val serverDto = bookingApi.getBookingById(bookingId)
+                        bookingDao.upsert(serverDto.toEntity(gson))
+                    }
                     val serverMessage =
                         e.response()?.errorBody()?.string()
                             ?: "Conflict: booking was already updated by someone else"
