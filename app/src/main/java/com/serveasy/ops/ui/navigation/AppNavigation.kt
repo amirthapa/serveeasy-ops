@@ -1,13 +1,8 @@
 package com.serveasy.ops.ui.navigation
 
 import android.content.Intent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -18,6 +13,7 @@ import androidx.navigation.navDeepLink
 import com.serveasy.ops.ui.auth.LoginScreen
 import com.serveasy.ops.ui.bookings.detail.BookingDetailScreen
 import com.serveasy.ops.ui.bookings.list.BookingListScreen
+import com.serveasy.ops.ui.catalogue.FlutterCatalogueScreen
 import com.serveasy.ops.ui.dashboard.DashboardScreen
 import com.serveasy.ops.ui.map.MapScreen
 
@@ -114,19 +110,9 @@ fun AppNavigation(
 
         // ── Flutter Service Catalogue ─────────────────────────────────────────
         composable(Routes.FLUTTER_CATALOGUE) {
-            // Replaced by FlutterCatalogueScreen in Block 18
-            PlaceholderScreen("Service Catalogue (Flutter)")
+            FlutterCatalogueScreen(
+                onBack = { navController.popBackStack() }
+            )
         }
-    }
-}
-
-/** Temporary full-screen placeholder used until real screens are wired in. */
-@Composable
-private fun PlaceholderScreen(label: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text = label)
     }
 }

@@ -1,5 +1,9 @@
 import java.util.Properties
 
+// Force Gradle to fully configure :flutter before :app so the Flutter Gradle
+// plugin's afterEvaluate callbacks run at the correct time (add-to-app requirement).
+evaluationDependsOn(":flutter")
+
 // Read local.properties for secret keys
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -14,6 +18,11 @@ plugins {
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
 }
+
+// kotlin-android is already on the classpath (via Hilt/Flutter deps) but not applied
+// to :app — without this, android.builtInKotlin=false (required for Flutter add-to-app)
+// leaves compiled Kotlin classes stranded in built_in_kotlinc/ and out of the DEX.
+apply(plugin = "org.jetbrains.kotlin.android")
 
 android {
     namespace = "com.serveasy.ops"
@@ -71,6 +80,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -145,6 +161,9 @@ dependencies {
 
     // Gson
     implementation(libs.gson)
+
+    // Flutter module (add-to-app source dependency)
+    implementation(project(":flutter"))
 
     // Testing
     testImplementation(libs.junit)

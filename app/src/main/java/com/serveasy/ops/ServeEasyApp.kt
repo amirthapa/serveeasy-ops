@@ -6,16 +6,25 @@ import android.app.NotificationManager
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.serveasy.ops.catalogue.CatalogueBridge
+import com.serveasy.ops.data.local.dao.PendingActionDao
 import com.serveasy.ops.data.mock.MockApiServer
+import com.serveasy.ops.data.security.TokenStore
 import com.serveasy.ops.service.ServeEasyFirebaseService
 import dagger.hilt.android.HiltAndroidApp
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.dart.DartExecutor
 import javax.inject.Inject
 
 @HiltAndroidApp
 class ServeEasyApp : Application(), Configuration.Provider {
 
-    @Inject
-    lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    // Injected for the Flutter MethodChannel handlers
+    @Inject lateinit var tokenStore: TokenStore
+    @Inject lateinit var pendingActionDao: PendingActionDao
 
     // Null in staging — only instantiated in mock flavor
     private var mockApiServer: MockApiServer? = null
@@ -30,6 +39,7 @@ class ServeEasyApp : Application(), Configuration.Provider {
         enableStrictModeInDebug()
         createNotificationChannels()
         startMockServerIfNeeded()
+        initFlutterEngine()
     }
 
     override fun onTerminate() {
@@ -51,6 +61,21 @@ class ServeEasyApp : Application(), Configuration.Provider {
                 NotificationManager.IMPORTANCE_HIGH
             )
         ).forEach { manager.createNotificationChannel(it) }
+    }
+
+    /**
+     * Pre-warms a [FlutterEngine] and caches it so [FlutterCatalogueScreen] can
+     * launch instantly without a cold-start delay.
+     * Channels are set up here so they are ready before Flutter code runs.
+     */
+    private fun initFlutterEngine() {
+        val engine = FlutterEngine(this).apply {
+            dartExecutor.executeDartEntrypoint(
+                DartExecutor.DartEntrypoint.createDefault()
+            )
+        }
+        CatalogueBridge.setupChannels(engine, this, tokenStore, pendingActionDao)
+        FlutterEngineCache.getInstance().put(CatalogueBridge.ENGINE_ID, engine)
     }
 
     private fun startMockServerIfNeeded() {
