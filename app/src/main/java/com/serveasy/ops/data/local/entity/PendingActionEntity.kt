@@ -8,5 +8,5 @@ data class PendingActionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val bookingId: String,
     val newStatus: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )

@@ -14,13 +14,13 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-
     @Provides
     @Singleton
     fun provideGson(): Gson = GsonBuilder().create()
 
     @Provides
     @Singleton
-    fun provideTokenStore(@ApplicationContext context: Context): TokenStore =
-        TokenStore(context)
+    fun provideTokenStore(
+        @ApplicationContext context: Context,
+    ): TokenStore = TokenStore(context)
 }

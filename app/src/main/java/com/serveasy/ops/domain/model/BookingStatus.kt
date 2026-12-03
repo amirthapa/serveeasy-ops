@@ -5,5 +5,5 @@ enum class BookingStatus {
     CONFIRMED,
     IN_PROGRESS,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
 }

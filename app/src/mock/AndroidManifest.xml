@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Mock-flavor manifest overlay.
+    The manifest merger merges this into the main AndroidManifest.xml.
+    Adds networkSecurityConfig to allow HTTP to localhost for the mock server.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

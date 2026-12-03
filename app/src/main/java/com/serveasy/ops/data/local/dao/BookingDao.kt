@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookingDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(booking: BookingEntity)
 
@@ -23,24 +22,33 @@ interface BookingDao {
     @Query("SELECT * FROM bookings WHERE id = :id")
     fun observeById(id: String): Flow<BookingEntity?>
 
+    // One-shot read for optimistic updates — does NOT observe changes
+    @Query("SELECT * FROM bookings WHERE id = :id")
+    suspend fun getById(id: String): BookingEntity?
+
     @Query("SELECT COUNT(*) FROM bookings WHERE status = :status")
     fun observeCountByStatus(status: BookingStatus): Flow<Int>
 
     @Query("SELECT * FROM bookings WHERE lastUpdated >= :start AND lastUpdated <= :end")
-    suspend fun getTodayBookings(start: String, end: String): List<BookingEntity>
+    suspend fun getTodayBookings(
+        start: String,
+        end: String,
+    ): List<BookingEntity>
 
-    @Query("""
+    @Query(
+        """
         SELECT * FROM bookings
         WHERE (:status IS NULL OR status = :status)
         AND (:query IS NULL OR customerName LIKE '%' || :query || '%')
         ORDER BY lastUpdated DESC
         LIMIT :limit OFFSET :offset
-    """)
+    """,
+    )
     suspend fun getFiltered(
         status: BookingStatus?,
         query: String?,
         limit: Int,
-        offset: Int
+        offset: Int,
     ): List<BookingEntity>
 
     @Query("DELETE FROM bookings")

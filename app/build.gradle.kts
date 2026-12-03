@@ -1,30 +1,38 @@
 import java.util.Properties
 
+// Force Gradle to fully configure :flutter before :app so the Flutter Gradle
+// plugin's afterEvaluate callbacks run at the correct time (add-to-app requirement).
+evaluationDependsOn(":flutter")
+
 // Read local.properties for secret keys
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) load(file.inputStream())
-}
+val localProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) load(file.inputStream())
+    }
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    // Uncomment after adding google-services.json (Block 17):
-    // alias(libs.plugins.google.services)
-    // alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
+
+// kotlin-android is already on the classpath (via Hilt/Flutter deps) but not applied
+// to :app — without this, android.builtInKotlin=false (required for Flutter add-to-app)
+// leaves compiled Kotlin classes stranded in built_in_kotlinc/ and out of the DEX.
+apply(plugin = "org.jetbrains.kotlin.android")
 
 android {
     namespace = "com.serveasy.ops"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.serveasy.ops"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -32,6 +40,15 @@ android {
 
         // Maps API key injected from local.properties
         manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(localProperties.getProperty("KEYSTORE_PATH", ""))
+            storePassword = localProperties.getProperty("KEYSTORE_PASSWORD", "")
+            keyAlias = localProperties.getProperty("KEY_ALIAS", "")
+            keyPassword = localProperties.getProperty("KEY_PASSWORD", "")
+        }
     }
 
     buildTypes {
@@ -44,9 +61,9 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
-            // Signing config is added in Block 20 (reads from local.properties)
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -70,13 +87,32 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        resources {
+            excludes +=
+                setOf(
+                    "META-INF/LICENSE.md",
+                    "META-INF/LICENSE-notice.md",
+                    "META-INF/NOTICE.md",
+                )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -134,11 +170,14 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
 
-    // Firebase (comment out until google-services.json is added in Block 17)
-    // implementation(platform(libs.firebase.bom))
-    // implementation(libs.firebase.messaging.ktx)
-    // implementation(libs.firebase.crashlytics.ktx)
-    // implementation(libs.firebase.analytics.ktx)
+    // Firebase — libraries compile without google-services.json.
+    // To activate FCM/Crashlytics/Analytics at runtime:
+    //   1. Add app/google-services.json from Firebase Console
+    //   2. Uncomment the two plugin lines at the top of this file
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging.ktx)
+    implementation(libs.firebase.crashlytics.ktx)
+    implementation(libs.firebase.analytics.ktx)
 
     // Security
     implementation(libs.androidx.security.crypto)
@@ -149,16 +188,22 @@ dependencies {
     // Gson
     implementation(libs.gson)
 
+    // Flutter module (add-to-app source dependency)
+    implementation(project(":flutter"))
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.turbine)
+    androidTestImplementation(libs.mockk.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
