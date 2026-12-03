@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookingStatusMachineTest {
-
     // Valid transitions
     @Test
     fun `PENDING can transition to CONFIRMED`() {

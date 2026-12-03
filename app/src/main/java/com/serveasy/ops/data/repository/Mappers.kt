@@ -25,11 +25,13 @@ fun String.toBookingStatusSafe(): BookingStatus =
 
 // ── StatusHistoryDto → Domain ─────────────────────────────────────────────────
 
-fun StatusHistoryDto.toDomain(): StatusHistoryEntry = StatusHistoryEntry(
-    status = status.toBookingStatusSafe(),
-    changedAt = changed_at,
-    changedBy = changed_by          // already defaults to "" if absent
-)
+fun StatusHistoryDto.toDomain(): StatusHistoryEntry =
+    StatusHistoryEntry(
+        status = status.toBookingStatusSafe(),
+        changedAt = changed_at,
+        // already defaults to "" if absent
+        changedBy = changed_by,
+    )
 
 // ── BookingDto → BookingEntity ────────────────────────────────────────────────
 
@@ -38,20 +40,21 @@ fun StatusHistoryDto.toDomain(): StatusHistoryEntry = StatusHistoryEntry(
  * Gson is required to serialize statusHistory as a JSON string for storage.
  * notes is nullable — stored as null in Room and displayed as empty string in UI.
  */
-fun BookingDto.toEntity(gson: Gson): BookingEntity = BookingEntity(
-    id = id.ifEmpty { error("BookingDto has empty id — cannot persist") },
-    customerName = customer_name,
-    customerPhone = customer_phone,
-    serviceName = service_name,
-    serviceSlot = service_slot,
-    address = address,
-    lat = lat,
-    lng = lng,
-    notes = notes,
-    status = status.toBookingStatusSafe(),
-    statusHistoryJson = gson.toJson(status_history.map { it.toDomain() }),
-    lastUpdated = last_updated
-)
+fun BookingDto.toEntity(gson: Gson): BookingEntity =
+    BookingEntity(
+        id = id.ifEmpty { error("BookingDto has empty id — cannot persist") },
+        customerName = customer_name,
+        customerPhone = customer_phone,
+        serviceName = service_name,
+        serviceSlot = service_slot,
+        address = address,
+        lat = lat,
+        lng = lng,
+        notes = notes,
+        status = status.toBookingStatusSafe(),
+        statusHistoryJson = gson.toJson(status_history.map { it.toDomain() }),
+        lastUpdated = last_updated,
+    )
 
 // ── BookingEntity → Domain ────────────────────────────────────────────────────
 
@@ -62,11 +65,12 @@ fun BookingDto.toEntity(gson: Gson): BookingEntity = BookingEntity(
  */
 fun BookingEntity.toDomain(gson: Gson): Booking {
     val historyType = object : TypeToken<List<StatusHistoryEntry>>() {}.type
-    val history: List<StatusHistoryEntry> = try {
-        gson.fromJson(statusHistoryJson, historyType) ?: emptyList()
-    } catch (e: Exception) {
-        emptyList()
-    }
+    val history: List<StatusHistoryEntry> =
+        try {
+            gson.fromJson(statusHistoryJson, historyType) ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
     return Booking(
         id = id,
         customerName = customerName,
@@ -79,6 +83,6 @@ fun BookingEntity.toDomain(gson: Gson): Booking {
         notes = notes,
         status = status,
         statusHistory = history,
-        lastUpdated = lastUpdated
+        lastUpdated = lastUpdated,
     )
 }

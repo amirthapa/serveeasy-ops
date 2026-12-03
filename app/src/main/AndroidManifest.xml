@@ -74,6 +74,19 @@
             android:theme="@style/Theme.ServeEasyOps"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- On-demand WorkManager init: ServeEasyApp implements Configuration.Provider,
+             so the default auto-init provider must be removed to satisfy lint. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
     </application>
 
 </manifest>

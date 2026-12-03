@@ -13,32 +13,41 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.collectLatest
 
 @HiltViewModel
-class MapViewModel @Inject constructor(
-    private val bookingRepository: BookingRepository
-) : ViewModel() {
+class MapViewModel
+    @Inject
+    constructor(
+        private val bookingRepository: BookingRepository,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(MapUiState())
+        val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(MapUiState())
-    val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
+        init {
+            observeBookings()
+            viewModelScope.launch { bookingRepository.syncFromNetwork() }
+            runCatching { Firebase.analytics.logEvent("map_opened", null) }
+        }
 
-    init {
-        loadBookings()
-        runCatching { Firebase.analytics.logEvent("map_opened", null) }
-    }
+        fun onPermissionResult(granted: Boolean) {
+            _uiState.update { it.copy(permissionGranted = granted) }
+        }
 
-    fun onPermissionResult(granted: Boolean) {
-        _uiState.update { it.copy(permissionGranted = granted) }
-    }
+        fun onPermissionPermanentlyDenied() {
+            _uiState.update { it.copy(permissionGranted = false, permissionPermanentlyDenied = true) }
+        }
 
-    fun onLocationUpdate(latLng: LatLng) {
-        _uiState.update { it.copy(userLocation = latLng) }
-    }
+        fun onLocationUpdate(latLng: LatLng) {
+            _uiState.update { it.copy(userLocation = latLng) }
+        }
 
-    private fun loadBookings() {
-        viewModelScope.launch {
-            val bookings = bookingRepository.getTodayBookingsForMap()
-            _uiState.update { it.copy(todayBookings = bookings) }
+        private fun observeBookings() {
+            viewModelScope.launch {
+                bookingRepository.observeBookings().collectLatest { bookings ->
+                    val mapBookings = bookings.filter { it.lat != 0.0 && it.lng != 0.0 }
+                    _uiState.update { it.copy(todayBookings = mapBookings) }
+                }
+            }
         }
     }
-}

@@ -49,7 +49,7 @@ import com.serveasy.ops.ui.bookings.list.StatusChip
 @Composable
 fun BookingDetailScreen(
     onBack: () -> Unit,
-    viewModel: BookingDetailViewModel = hiltViewModel()
+    viewModel: BookingDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -68,7 +68,7 @@ fun BookingDetailScreen(
             text = { Text(uiState.conflictMessage!!) },
             confirmButton = {
                 TextButton(onClick = viewModel::clearConflict) { Text("OK") }
-            }
+            },
         )
     }
 
@@ -80,15 +80,16 @@ fun BookingDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
         ) {
             val booking = uiState.booking
             if (booking == null) {
@@ -98,14 +99,14 @@ fun BookingDetailScreen(
                     booking = booking,
                     allowedActions = uiState.allowedActions,
                     isUpdating = uiState.isUpdating,
-                    onStatusUpdate = viewModel::updateStatus
+                    onStatusUpdate = viewModel::updateStatus,
                 )
             }
 
             if (uiState.isUpdating) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
                 }
@@ -119,23 +120,23 @@ private fun BookingDetailContent(
     booking: Booking,
     allowedActions: List<BookingStatus>,
     isUpdating: Boolean,
-    onStatusUpdate: (BookingStatus) -> Unit
+    onStatusUpdate: (BookingStatus) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Current Status",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 StatusChip(status = booking.status)
             }
@@ -170,7 +171,7 @@ private fun BookingDetailContent(
                 DetailSection(title = "Notes") {
                     Text(
                         text = booking.notes,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -181,7 +182,7 @@ private fun BookingDetailContent(
                 Text(
                     text = "Status History",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
             items(booking.statusHistory) { entry ->
@@ -196,23 +197,23 @@ private fun BookingDetailContent(
                 Text(
                     text = "Actions",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     allowedActions.forEach { status ->
                         Button(
                             onClick = { onStatusUpdate(status) },
                             enabled = !isUpdating,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         ) {
                             if (isUpdating) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
+                                    strokeWidth = 2.dp,
                                 )
                             } else {
                                 Text(BookingStatusMachine.label(status))
@@ -228,34 +229,37 @@ private fun BookingDetailContent(
 @Composable
 private fun DetailSection(
     title: String,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
         )
         Column(
             modifier = Modifier.padding(start = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            content = content
+            content = content,
         )
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(
+    label: String,
+    value: String,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "$label:",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.Top)
+            modifier = Modifier.align(Alignment.Top),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
         )
     }
 }
@@ -263,29 +267,30 @@ private fun DetailRow(label: String, value: String) {
 @Composable
 private fun StatusHistoryRow(entry: StatusHistoryEntry) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
             Text(
                 text = BookingStatusMachine.label(entry.status),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
             )
             if (entry.changedBy.isNotBlank()) {
                 Text(
                     text = "by ${entry.changedBy}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Text(
             text = entry.changedAt,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

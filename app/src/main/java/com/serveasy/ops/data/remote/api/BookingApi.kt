@@ -14,29 +14,34 @@ import retrofit2.http.Query
 data class StatusHistoryDto(
     val status: String = "",
     val changed_at: String = "",
-    val changed_by: String = ""     // actor may not always be present
+    // actor may not always be present
+    val changed_by: String = "",
 )
 
 data class BookingDto(
     val id: String = "",
     val customer_name: String = "",
-    val customer_phone: String = "",    // phone may be missing for some customers
+    // phone may be missing for some customers
+    val customer_phone: String = "",
     val service_name: String = "",
     val service_slot: String = "",
     val address: String = "",
-    val lat: Double = 0.0,              // 0.0 means "no location yet"
+    // 0.0 means "no location yet"
+    val lat: Double = 0.0,
     val lng: Double = 0.0,
-    val notes: String? = null,          // explicitly nullable — notes are optional
+    // explicitly nullable — notes are optional
+    val notes: String? = null,
     val status: String = "",
     val status_history: List<StatusHistoryDto> = emptyList(),
-    val last_updated: String = ""
+    val last_updated: String = "",
 )
 
 data class PaginatedBookingsResponse(
-    val data: List<BookingDto> = emptyList(),   // guard against null array in JSON
+    // guard against null array in JSON
+    val data: List<BookingDto> = emptyList(),
     val page: Int = 1,
     val total: Int = 0,
-    val has_more: Boolean = false
+    val has_more: Boolean = false,
 )
 
 data class UpdateStatusRequest(val status: String)
@@ -45,7 +50,7 @@ data class LocationRequest(
     val lat: Double,
     val lng: Double,
     val booking_id: String,
-    val recorded_at: String
+    val recorded_at: String,
 )
 
 data class RegisterDeviceRequest(val token: String)
@@ -53,28 +58,33 @@ data class RegisterDeviceRequest(val token: String)
 // ── API ───────────────────────────────────────────────────────────────────────
 
 interface BookingApi {
-
     @GET("admin/bookings")
     suspend fun getBookings(
         @Query("status") status: String? = null,
         @Query("from") from: String? = null,
         @Query("to") to: String? = null,
         @Query("q") query: String? = null,
-        @Query("page") page: Int = 1
+        @Query("page") page: Int = 1,
     ): PaginatedBookingsResponse
 
     @GET("admin/bookings/{id}")
-    suspend fun getBookingById(@Path("id") id: String): BookingDto
+    suspend fun getBookingById(
+        @Path("id") id: String,
+    ): BookingDto
 
     @PATCH("admin/bookings/{id}/status")
     suspend fun updateStatus(
         @Path("id") id: String,
-        @Body request: UpdateStatusRequest
+        @Body request: UpdateStatusRequest,
     ): BookingDto
 
     @POST("staff/location")
-    suspend fun postLocation(@Body request: LocationRequest)
+    suspend fun postLocation(
+        @Body request: LocationRequest,
+    )
 
     @POST("devices")
-    suspend fun registerFcmToken(@Body request: RegisterDeviceRequest)
+    suspend fun registerFcmToken(
+        @Body request: RegisterDeviceRequest,
+    )
 }

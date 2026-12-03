@@ -8,5 +8,5 @@ data class BookingDetailUiState(
     val allowedActions: List<BookingStatus> = emptyList(),
     val isUpdating: Boolean = false,
     val error: String? = null,
-    val conflictMessage: String? = null
+    val conflictMessage: String? = null,
 )

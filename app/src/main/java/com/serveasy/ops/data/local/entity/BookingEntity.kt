@@ -14,8 +14,10 @@ data class BookingEntity(
     val address: String,
     val lat: Double = 0.0,
     val lng: Double = 0.0,
-    val notes: String? = null,          // nullable to match domain model and DTO
+    // nullable to match domain model and DTO
+    val notes: String? = null,
     val status: BookingStatus,
-    val statusHistoryJson: String = "[]",   // JSON array — default to empty array
-    val lastUpdated: String
+    // JSON array — default to empty array
+    val statusHistoryJson: String = "[]",
+    val lastUpdated: String,
 )

@@ -13,6 +13,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import java.time.LocalDate
 
 /**
  * Local HTTP mock server (OkHttp MockWebServer) that runs on port 8080
@@ -23,9 +24,55 @@ import okhttp3.mockwebserver.RecordedRequest
  * Stop:  ServeEasyApp.onTerminate()
  */
 class MockApiServer {
-
     private val server = MockWebServer()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    // In-memory service store — seeded with defaults, mutated by POST/PUT/PATCH
+    private val services =
+        mutableListOf(
+            ServiceRecord("service-1", "Plumbing Fix", "Full plumbing inspection and repair", 1500.0, 60, true),
+            ServiceRecord("service-2", "AC Repair", "Air conditioner diagnosis and repair", 2500.0, 90, true),
+        )
+
+    private data class ServiceRecord(
+        val id: String,
+        val name: String,
+        val description: String,
+        val price: Double,
+        val durationMinutes: Int,
+        val isActive: Boolean,
+    ) {
+        fun toJson(): String =
+            """{"id":"$id","name":"$name","description":"$description","price":$price,"duration_minutes":$durationMinutes,"is_active":$isActive}"""
+    }
+
+    // ── In-memory booking status store — persists PATCH updates within the session ──
+    // Keyed by booking ID; updated by handleUpdateStatus so GET /admin/bookings reflects
+    // the latest status rather than always returning the original seed data.
+    private val bookingStatuses =
+        mutableMapOf(
+            "booking-1" to "PENDING",
+            "booking-2" to "CONFIRMED",
+            "booking-3" to "IN_PROGRESS",
+        )
+
+    /**
+     * Builds the full booking JSON for [id] using the current in-memory status.
+     * Dates are always today (via [LocalDate.now]) so the DAO's date-range query matches.
+     */
+    private fun bookingJson(id: String): String? {
+        val today = LocalDate.now().toString()
+        val s = bookingStatuses[id] ?: return null
+        return when (id) {
+            "booking-1" ->
+                """{"id":"booking-1","customer_name":"John Doe","customer_phone":"+977-9841000001","service_name":"Plumbing Fix","service_slot":"$today 10:00-11:00","address":"123 Durbar Marg, Kathmandu","lat":27.705,"lng":85.314,"notes":"Leaking pipe under the kitchen sink","status":"$s","status_history":[{"status":"PENDING","changed_at":"${today}T09:00:00Z","changed_by":"system"}],"last_updated":"${today}T09:00:00Z"}"""
+            "booking-2" ->
+                """{"id":"booking-2","customer_name":"Jane Smith","customer_phone":"+977-9841000002","service_name":"AC Repair","service_slot":"$today 13:00-14:00","address":"45 Thamel, Kathmandu","lat":27.715,"lng":85.3123,"notes":null,"status":"$s","status_history":[{"status":"PENDING","changed_at":"${today}T08:00:00Z","changed_by":"system"},{"status":"CONFIRMED","changed_at":"${today}T08:30:00Z","changed_by":"admin@test.com"}],"last_updated":"${today}T08:30:00Z"}"""
+            "booking-3" ->
+                """{"id":"booking-3","customer_name":"Bob Wilson","customer_phone":"+977-9841000003","service_name":"Electrical Work","service_slot":"$today 15:00-16:00","address":"78 Patan Dhoka, Lalitpur","lat":27.6727,"lng":85.3176,"notes":"Replace faulty switch panel","status":"$s","status_history":[{"status":"PENDING","changed_at":"${today}T07:00:00Z","changed_by":"system"},{"status":"CONFIRMED","changed_at":"${today}T07:30:00Z","changed_by":"admin@test.com"},{"status":"IN_PROGRESS","changed_at":"${today}T14:00:00Z","changed_by":"staff@test.com"}],"last_updated":"${today}T14:00:00Z"}"""
+            else -> null
+        }
+    }
 
     // Holds the active WebSocket so we can push events to the client
     @Volatile
@@ -77,7 +124,6 @@ class MockApiServer {
     // ── Dispatcher ────────────────────────────────────────────────────────────
 
     private inner class MockDispatcher : Dispatcher() {
-
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.path ?: return response404()
             val method = request.method ?: return response404()
@@ -109,7 +155,7 @@ class MockApiServer {
 
                 // ── Services ──────────────────────────────────────────────────
                 method == "GET" && cleanPath == "/services" ->
-                    jsonResponse(200, SERVICES_LIST_JSON)
+                    jsonResponse(200, "[${services.joinToString(",") { it.toJson() }}]")
 
                 method == "POST" && cleanPath == "/services" ->
                     handleCreateService(request)
@@ -157,31 +203,33 @@ class MockApiServer {
 
     private fun handleGetBookings(fullPath: String): MockResponse {
         val query = fullPath.substringAfter("?", "")
-        val params = query.split("&").associate {
-            val (k, v) = it.split("=") + listOf("") // safe split
-            k to v
-        }
-        val statusFilter = params["status"]
-        val bookings = when (statusFilter) {
-            "PENDING"     -> """[$BOOKING_1_JSON]"""
-            "CONFIRMED"   -> """[$BOOKING_2_JSON]"""
-            "IN_PROGRESS" -> """[$BOOKING_3_JSON]"""
-            else          -> """[$BOOKING_1_JSON,$BOOKING_2_JSON,$BOOKING_3_JSON]"""
-        }
-        return jsonResponse(200, """{"data":$bookings,"page":1,"total":3,"has_more":false}""")
+        val params =
+            query.split("&").associate {
+                val (k, v) = it.split("=") + listOf("") // safe split
+                k to v
+            }
+        // Empty string means no filter (same as absent key)
+        val statusFilter = params["status"]?.takeIf { it.isNotEmpty() }
+        val filteredIds =
+            if (statusFilter != null) {
+                bookingStatuses.entries.filter { it.value == statusFilter }.map { it.key }
+            } else {
+                listOf("booking-1", "booking-2", "booking-3")
+            }
+        val bookingsJson = filteredIds.mapNotNull { bookingJson(it) }.joinToString(",")
+        return jsonResponse(
+            200,
+            """{"data":[$bookingsJson],"page":1,"total":${filteredIds.size},"has_more":false}""",
+        )
     }
 
-    private fun handleGetBookingById(id: String): MockResponse {
-        val json = when (id) {
-            "booking-1" -> BOOKING_1_JSON
-            "booking-2" -> BOOKING_2_JSON
-            "booking-3" -> BOOKING_3_JSON
-            else        -> return response404()
-        }
-        return jsonResponse(200, json)
-    }
+    private fun handleGetBookingById(id: String): MockResponse =
+        bookingJson(id)?.let { jsonResponse(200, it) } ?: response404()
 
-    private fun handleUpdateStatus(bookingId: String, request: RecordedRequest): MockResponse {
+    private fun handleUpdateStatus(
+        bookingId: String,
+        request: RecordedRequest,
+    ): MockResponse {
         val body = request.body.readUtf8()
 
         // Simulate conflict: booking-3 is treated as already-updated on server
@@ -194,88 +242,146 @@ class MockApiServer {
             return jsonResponse(400, """{"error":"Bad request: status field is required"}""")
         }
 
-        // Extract the requested new status and return an updated booking
-        val newStatus = body
-            .substringAfter("\"status\":")
-            .trim()
-            .removePrefix("\"")
-            .substringBefore("\"")
+        if (!bookingStatuses.containsKey(bookingId)) return response404()
 
-        val updatedJson = BOOKING_1_JSON.replace("\"PENDING\"", "\"$newStatus\"")
-        return jsonResponse(200, updatedJson)
+        // Persist the new status so subsequent GET calls reflect the change
+        val newStatus =
+            body
+                .substringAfter("\"status\":")
+                .trim()
+                .removePrefix("\"")
+                .substringBefore("\"")
+        bookingStatuses[bookingId] = newStatus
+
+        return bookingJson(bookingId)?.let { jsonResponse(200, it) } ?: response404()
     }
 
     private fun handleCreateService(request: RecordedRequest): MockResponse {
         val body = request.body.readUtf8()
-        val name = body.substringAfter("\"name\":\"").substringBefore("\"").ifEmpty { "New Service" }
-        return jsonResponse(
-            201,
-            """{"id":"service-${System.currentTimeMillis()}","name":"$name","description":"","price":0.0,"duration_minutes":60,"is_active":true}"""
-        )
+        val record =
+            ServiceRecord(
+                id = "service-${System.currentTimeMillis()}",
+                name = extractString(body, "name") ?: "New Service",
+                description = extractString(body, "description") ?: "",
+                price = extractDouble(body, "price") ?: 0.0,
+                durationMinutes = extractInt(body, "duration_minutes") ?: 60,
+                isActive = extractBool(body, "is_active") ?: true,
+            )
+        services.add(record)
+        return jsonResponse(201, record.toJson())
     }
 
-    private fun handleUpdateService(serviceId: String, request: RecordedRequest): MockResponse {
+    private fun handleUpdateService(
+        serviceId: String,
+        request: RecordedRequest,
+    ): MockResponse {
         if (serviceId.isEmpty()) return response404()
+        val idx = services.indexOfFirst { it.id == serviceId }
+        if (idx == -1) return response404()
         val body = request.body.readUtf8()
-        val name = body.substringAfter("\"name\":\"").substringBefore("\"").ifEmpty { "Updated Service" }
-        return jsonResponse(
-            200,
-            """{"id":"$serviceId","name":"$name","description":"","price":0.0,"duration_minutes":60,"is_active":true}"""
-        )
+        val updated =
+            services[idx].copy(
+                name = extractString(body, "name") ?: services[idx].name,
+                description = extractString(body, "description") ?: services[idx].description,
+                price = extractDouble(body, "price") ?: services[idx].price,
+                durationMinutes = extractInt(body, "duration_minutes") ?: services[idx].durationMinutes,
+            )
+        services[idx] = updated
+        return jsonResponse(200, updated.toJson())
     }
 
-    private fun handleToggleActive(serviceId: String, request: RecordedRequest): MockResponse {
+    private fun handleToggleActive(
+        serviceId: String,
+        request: RecordedRequest,
+    ): MockResponse {
         if (serviceId.isEmpty()) return response404()
+        val idx = services.indexOfFirst { it.id == serviceId }
+        if (idx == -1) return response404()
         val body = request.body.readUtf8()
-        val isActive = body.contains("\"is_active\":true")
-        return jsonResponse(
-            200,
-            """{"id":"$serviceId","name":"Service","description":"","price":0.0,"duration_minutes":60,"is_active":$isActive}"""
-        )
+        val updated = services[idx].copy(isActive = extractBool(body, "is_active") ?: !services[idx].isActive)
+        services[idx] = updated
+        return jsonResponse(200, updated.toJson())
     }
+
+    // ── Simple JSON field extractors (avoids a full JSON library dependency) ──
+
+    private fun extractString(
+        body: String,
+        key: String,
+    ): String? = Regex(""""$key"\s*:\s*"([^"]*)"""").find(body)?.groupValues?.get(1)
+
+    private fun extractDouble(
+        body: String,
+        key: String,
+    ): Double? = Regex(""""$key"\s*:\s*([\d.]+)""").find(body)?.groupValues?.get(1)?.toDoubleOrNull()
+
+    private fun extractInt(
+        body: String,
+        key: String,
+    ): Int? = Regex(""""$key"\s*:\s*(\d+)""").find(body)?.groupValues?.get(1)?.toIntOrNull()
+
+    private fun extractBool(
+        body: String,
+        key: String,
+    ): Boolean? = Regex(""""$key"\s*:\s*(true|false)""").find(body)?.groupValues?.get(1)?.toBooleanStrictOrNull()
 
     private fun handleWebSocket(): MockResponse {
-        val listener = object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
-                activeWebSocket = webSocket
-                Log.d(TAG, "WebSocket client connected")
-            }
+        val listener =
+            object : WebSocketListener() {
+                override fun onOpen(
+                    webSocket: WebSocket,
+                    response: okhttp3.Response,
+                ) {
+                    activeWebSocket = webSocket
+                    Log.d(TAG, "WebSocket client connected")
+                }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.d(TAG, "WebSocket received: $text")
-            }
+                override fun onMessage(
+                    webSocket: WebSocket,
+                    text: String,
+                ) {
+                    Log.d(TAG, "WebSocket received: $text")
+                }
 
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                activeWebSocket = null
-                webSocket.close(1000, null)
-                Log.d(TAG, "WebSocket closing: $reason")
-            }
+                override fun onClosing(
+                    webSocket: WebSocket,
+                    code: Int,
+                    reason: String,
+                ) {
+                    activeWebSocket = null
+                    webSocket.close(1000, null)
+                    Log.d(TAG, "WebSocket closing: $reason")
+                }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
-                activeWebSocket = null
-                Log.e(TAG, "WebSocket error: ${t.message}")
+                override fun onFailure(
+                    webSocket: WebSocket,
+                    t: Throwable,
+                    response: okhttp3.Response?,
+                ) {
+                    activeWebSocket = null
+                    Log.e(TAG, "WebSocket error: ${t.message}")
+                }
             }
-        }
         return MockResponse().withWebSocketUpgrade(listener)
     }
 
     // ── Helper functions ──────────────────────────────────────────────────────
 
-    private fun jsonResponse(code: Int, body: String): MockResponse =
+    private fun jsonResponse(
+        code: Int,
+        body: String,
+    ): MockResponse =
         MockResponse()
             .setResponseCode(code)
             .addHeader("Content-Type", "application/json")
             .setBody(body)
 
-    private fun response404(): MockResponse =
-        jsonResponse(404, """{"error":"Not found"}""")
+    private fun response404(): MockResponse = jsonResponse(404, """{"error":"Not found"}""")
 
     // Extension helpers for extracting IDs from path strings
-    private fun String.bookingId(): String =
-        removePrefix("/admin/bookings/").substringBefore("/")
+    private fun String.bookingId(): String = removePrefix("/admin/bookings/").substringBefore("/")
 
-    private fun String.serviceId(): String =
-        removePrefix("/services/").substringBefore("/")
+    private fun String.serviceId(): String = removePrefix("/services/").substringBefore("/")
 
     // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -316,90 +422,9 @@ class MockApiServer {
             }
         """
 
-        private const val BOOKING_1_JSON = """
-            {
-              "id": "booking-1",
-              "customer_name": "John Doe",
-              "customer_phone": "+977-9841000001",
-              "service_name": "Plumbing Fix",
-              "service_slot": "2026-12-02 10:00-11:00",
-              "address": "123 Durbar Marg, Kathmandu",
-              "lat": 27.7050,
-              "lng": 85.3140,
-              "notes": "Leaking pipe under the kitchen sink",
-              "status": "PENDING",
-              "status_history": [
-                {"status":"PENDING","changed_at":"2026-12-02T09:00:00Z","changed_by":"system"}
-              ],
-              "last_updated": "2026-12-02T09:00:00Z"
-            }
-        """
-
-        private const val BOOKING_2_JSON = """
-            {
-              "id": "booking-2",
-              "customer_name": "Jane Smith",
-              "customer_phone": "+977-9841000002",
-              "service_name": "AC Repair",
-              "service_slot": "2026-12-02 13:00-14:00",
-              "address": "45 Thamel, Kathmandu",
-              "lat": 27.7150,
-              "lng": 85.3123,
-              "notes": null,
-              "status": "CONFIRMED",
-              "status_history": [
-                {"status":"PENDING","changed_at":"2026-12-02T08:00:00Z","changed_by":"system"},
-                {"status":"CONFIRMED","changed_at":"2026-12-02T08:30:00Z","changed_by":"admin@test.com"}
-              ],
-              "last_updated": "2026-12-02T08:30:00Z"
-            }
-        """
-
-        private const val BOOKING_3_JSON = """
-            {
-              "id": "booking-3",
-              "customer_name": "Bob Wilson",
-              "customer_phone": "+977-9841000003",
-              "service_name": "Electrical Work",
-              "service_slot": "2026-12-02 15:00-16:00",
-              "address": "78 Patan Dhoka, Lalitpur",
-              "lat": 27.6727,
-              "lng": 85.3176,
-              "notes": "Replace faulty switch panel",
-              "status": "IN_PROGRESS",
-              "status_history": [
-                {"status":"PENDING","changed_at":"2026-12-02T07:00:00Z","changed_by":"system"},
-                {"status":"CONFIRMED","changed_at":"2026-12-02T07:30:00Z","changed_by":"admin@test.com"},
-                {"status":"IN_PROGRESS","changed_at":"2026-12-02T14:00:00Z","changed_by":"staff@test.com"}
-              ],
-              "last_updated": "2026-12-02T14:00:00Z"
-            }
-        """
-
-        private const val SERVICES_LIST_JSON = """
-            [
-              {
-                "id": "service-1",
-                "name": "Plumbing Fix",
-                "description": "Full plumbing inspection and repair",
-                "price": 1500.0,
-                "duration_minutes": 60,
-                "is_active": true
-              },
-              {
-                "id": "service-2",
-                "name": "AC Repair",
-                "description": "Air conditioner diagnosis and repair",
-                "price": 2500.0,
-                "duration_minutes": 90,
-                "is_active": true
-              }
-            ]
-        """
-
         // ── WebSocket Event Payloads ───────────────────────────────────────────
 
-        private const val WS_EVENT_STATUS_CHANGED = """
+        private val WS_EVENT_STATUS_CHANGED get() = """
             {
               "type": "STATUS_CHANGED",
               "data": {
@@ -407,22 +432,22 @@ class MockApiServer {
                 "customer_name": "John Doe",
                 "customer_phone": "+977-9841000001",
                 "service_name": "Plumbing Fix",
-                "service_slot": "2026-12-02 10:00-11:00",
+                "service_slot": "${LocalDate.now()} 10:00-11:00",
                 "address": "123 Durbar Marg, Kathmandu",
                 "lat": 27.7050,
                 "lng": 85.3140,
                 "notes": "Leaking pipe under the kitchen sink",
                 "status": "CONFIRMED",
                 "status_history": [
-                  {"status":"PENDING","changed_at":"2026-12-02T09:00:00Z","changed_by":"system"},
-                  {"status":"CONFIRMED","changed_at":"2026-12-02T09:15:00Z","changed_by":"admin@test.com"}
+                  {"status":"PENDING","changed_at":"${LocalDate.now()}T09:00:00Z","changed_by":"system"},
+                  {"status":"CONFIRMED","changed_at":"${LocalDate.now()}T09:15:00Z","changed_by":"admin@test.com"}
                 ],
-                "last_updated": "2026-12-02T09:15:00Z"
+                "last_updated": "${LocalDate.now()}T09:15:00Z"
               }
             }
         """
 
-        private const val WS_EVENT_NEW_BOOKING = """
+        private val WS_EVENT_NEW_BOOKING get() = """
             {
               "type": "NEW_BOOKING",
               "data": {
@@ -430,16 +455,16 @@ class MockApiServer {
                 "customer_name": "Alice Kumar",
                 "customer_phone": "+977-9841000004",
                 "service_name": "Deep Cleaning",
-                "service_slot": "2026-12-02 17:00-19:00",
+                "service_slot": "${LocalDate.now()} 17:00-19:00",
                 "address": "12 New Road, Kathmandu",
                 "lat": 27.7042,
                 "lng": 85.3148,
                 "notes": null,
                 "status": "PENDING",
                 "status_history": [
-                  {"status":"PENDING","changed_at":"2026-12-02T09:30:00Z","changed_by":"system"}
+                  {"status":"PENDING","changed_at":"${LocalDate.now()}T09:30:00Z","changed_by":"system"}
                 ],
-                "last_updated": "2026-12-02T09:30:00Z"
+                "last_updated": "${LocalDate.now()}T09:30:00Z"
               }
             }
         """

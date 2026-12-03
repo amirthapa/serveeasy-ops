@@ -25,9 +25,10 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class ServeEasyFirebaseService : FirebaseMessagingService() {
-
     @Inject lateinit var bookingApi: BookingApi
+
     @Inject lateinit var bookingDao: BookingDao
+
     @Inject lateinit var gson: Gson
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,7 +69,7 @@ class ServeEasyFirebaseService : FirebaseMessagingService() {
             bookingId = bookingId,
             type = type,
             title = message.notification?.title,
-            body = message.notification?.body
+            body = message.notification?.body,
         )
 
         runCatching {
@@ -81,28 +82,36 @@ class ServeEasyFirebaseService : FirebaseMessagingService() {
 
     // ── Notification ───────────────────────────────────────────────────────────
 
-    private fun showNotification(bookingId: String, type: String, title: String?, body: String?) {
+    private fun showNotification(
+        bookingId: String,
+        type: String,
+        title: String?,
+        body: String?,
+    ) {
         val channelId = if (type == "BOOKING_CANCELLED") CHANNEL_CANCELLED else CHANNEL_NEW_BOOKING
 
-        val deepLinkIntent = Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("serveeasy-ops://bookings/$bookingId")
-            setPackage(packageName)
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            bookingId.hashCode(),
-            deepLinkIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val deepLinkIntent =
+            Intent(Intent.ACTION_VIEW).apply {
+                data = Uri.parse("serveeasy-ops://bookings/$bookingId")
+                setPackage(packageName)
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                this,
+                bookingId.hashCode(),
+                deepLinkIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title ?: "Booking update")
-            .setContentText(body ?: "A booking has been updated.")
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
+        val notification =
+            NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title ?: "Booking update")
+                .setContentText(body ?: "A booking has been updated.")
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
 
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.notify(bookingId.hashCode(), notification)

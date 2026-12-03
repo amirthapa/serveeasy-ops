@@ -5,7 +5,7 @@ import retrofit2.http.POST
 
 data class LoginRequest(
     val email: String,
-    val password: String
+    val password: String,
 )
 
 // Default values guard against Gson bypassing Kotlin null safety at runtime.
@@ -15,16 +15,19 @@ data class UserDto(
     val id: String = "",
     val name: String = "",
     val email: String = "",
-    val role: String = ""
+    val role: String = "",
 )
 
 data class LoginResponse(
     val access_token: String = "",
     val expires_in: Int = 0,
-    val user: UserDto? = null   // nullable — login might fail without a user object
+    // nullable — login might fail without a user object
+    val user: UserDto? = null,
 )
 
 interface AuthApi {
     @POST("auth/login")
-    suspend fun login(@Body request: LoginRequest): LoginResponse
+    suspend fun login(
+        @Body request: LoginRequest,
+    ): LoginResponse
 }

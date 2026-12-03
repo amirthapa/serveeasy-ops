@@ -4,7 +4,6 @@ import androidx.room.TypeConverter
 import com.serveasy.ops.domain.model.BookingStatus
 
 class Converters {
-
     @TypeConverter
     fun fromBookingStatus(status: BookingStatus): String = status.name
 

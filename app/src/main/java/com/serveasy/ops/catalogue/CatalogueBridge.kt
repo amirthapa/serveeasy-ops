@@ -9,6 +9,7 @@ import com.google.firebase.analytics.ktx.analytics
 import com.google.firebase.ktx.Firebase
 import com.serveasy.ops.BuildConfig
 import com.serveasy.ops.data.local.dao.PendingActionDao
+import com.serveasy.ops.data.repository.BookingRepository
 import com.serveasy.ops.data.security.TokenStore
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -31,7 +32,6 @@ import kotlinx.coroutines.withContext
  *   serveeasy/connectivity — EventChannel  — Native streams connectivity + pending count
  */
 object CatalogueBridge {
-
     const val ENGINE_ID = "catalogue_flutter_engine"
 
     private const val CHANNEL_AUTH = "serveeasy/auth"
@@ -41,16 +41,25 @@ object CatalogueBridge {
     // Coroutine scope lives as long as the app process (Application-level lifetime).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // Tracks the host app's current dark-mode preference so Flutter can mirror it.
+    private val isDarkFlow = MutableStateFlow(false)
+
+    /** Called from MainActivity whenever the user toggles the theme. */
+    fun updateTheme(isDark: Boolean) {
+        scope.launch { isDarkFlow.emit(isDark) }
+    }
+
     fun setupChannels(
         flutterEngine: FlutterEngine,
         context: Context,
         tokenStore: TokenStore,
         pendingActionDao: PendingActionDao,
+        bookingRepository: BookingRepository,
     ) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         setupAuthChannel(messenger, tokenStore)
-        setupEventsChannel(messenger)
+        setupEventsChannel(messenger, bookingRepository)
         setupConnectivityChannel(messenger, context, pendingActionDao)
     }
 
@@ -73,11 +82,14 @@ object CatalogueBridge {
 
     private fun setupEventsChannel(
         messenger: io.flutter.plugin.common.BinaryMessenger,
+        bookingRepository: BookingRepository,
     ) {
         MethodChannel(messenger, CHANNEL_EVENTS).setMethodCallHandler { call, result ->
             when (call.method) {
                 "serviceSaved" -> {
                     Firebase.analytics.logEvent("service_saved", null)
+                    // Refresh dashboard booking counts so the native side stays in sync
+                    scope.launch { bookingRepository.syncFromNetwork() }
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -97,15 +109,16 @@ object CatalogueBridge {
 
         val connectedFlow = MutableStateFlow(isCurrentlyConnected(connectivityManager))
 
-        val networkCallback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                scope.launch { connectedFlow.emit(true) }
-            }
+        val networkCallback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    scope.launch { connectedFlow.emit(true) }
+                }
 
-            override fun onLost(network: Network) {
-                scope.launch { connectedFlow.emit(false) }
+                override fun onLost(network: Network) {
+                    scope.launch { connectedFlow.emit(false) }
+                }
             }
-        }
 
         connectivityManager.registerNetworkCallback(
             NetworkRequest.Builder()
@@ -118,19 +131,28 @@ object CatalogueBridge {
             object : EventChannel.StreamHandler {
                 private var job: Job? = null
 
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    job = scope.launch {
-                        combine(
-                            connectedFlow,
-                            pendingActionDao.observeCount(),
-                        ) { connected, pendingCount ->
-                            mapOf("connected" to connected, "pendingCount" to pendingCount)
-                        }.collect { data ->
-                            withContext(Dispatchers.Main) {
-                                events.success(data)
+                override fun onListen(
+                    arguments: Any?,
+                    events: EventChannel.EventSink,
+                ) {
+                    job =
+                        scope.launch {
+                            combine(
+                                connectedFlow,
+                                pendingActionDao.observeCount(),
+                                isDarkFlow,
+                            ) { connected, pendingCount, isDark ->
+                                mapOf(
+                                    "connected" to connected,
+                                    "pendingCount" to pendingCount,
+                                    "isDark" to isDark,
+                                )
+                            }.collect { data ->
+                                withContext(Dispatchers.Main) {
+                                    events.success(data)
+                                }
                             }
                         }
-                    }
                 }
 
                 override fun onCancel(arguments: Any?) {

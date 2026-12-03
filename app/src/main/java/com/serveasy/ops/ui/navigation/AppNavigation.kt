@@ -36,7 +36,8 @@ import com.serveasy.ops.ui.map.MapScreen
 fun AppNavigation(
     startDestination: String,
     intent: Intent?,
-    navController: NavHostController = rememberNavController()
+    onToggleTheme: () -> Unit = {},
+    navController: NavHostController = rememberNavController(),
 ) {
     // Handle deep link from FCM notification or external source.
     // LaunchedEffect runs once when intent changes — safe against recomposition loops.
@@ -48,9 +49,8 @@ fun AppNavigation(
 
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = startDestination,
     ) {
-
         // ── Login ─────────────────────────────────────────────────────────────
         composable(Routes.LOGIN) {
             LoginScreen(
@@ -58,7 +58,7 @@ fun AppNavigation(
                     navController.navigate(Routes.DASHBOARD) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
-                }
+                },
             )
         }
 
@@ -67,7 +67,13 @@ fun AppNavigation(
             DashboardScreen(
                 onNavigateToBookings = { navController.navigate(Routes.BOOKINGS) },
                 onNavigateToMap = { navController.navigate(Routes.MAP) },
-                onNavigateToCatalogue = { navController.navigate(Routes.FLUTTER_CATALOGUE) }
+                onNavigateToCatalogue = { navController.navigate(Routes.FLUTTER_CATALOGUE) },
+                onToggleTheme = onToggleTheme,
+                onLogout = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.DASHBOARD) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -77,26 +83,28 @@ fun AppNavigation(
                 onBookingClick = { id ->
                     navController.navigate(Routes.bookingDetailPath(id))
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
             )
         }
 
         // ── Booking Detail (with argument + deep link) ─────────────────────────
         composable(
             route = Routes.BOOKING_DETAIL_ROUTE,
-            arguments = listOf(
-                navArgument(Routes.ARG_BOOKING_ID) {
-                    type = NavType.StringType
-                    nullable = false
-                    defaultValue = ""
-                }
-            ),
-            deepLinks = listOf(
-                navDeepLink { uriPattern = Routes.BOOKING_DETAIL_DEEP_LINK }
-            )
+            arguments =
+                listOf(
+                    navArgument(Routes.ARG_BOOKING_ID) {
+                        type = NavType.StringType
+                        nullable = false
+                        defaultValue = ""
+                    },
+                ),
+            deepLinks =
+                listOf(
+                    navDeepLink { uriPattern = Routes.BOOKING_DETAIL_DEEP_LINK },
+                ),
         ) {
             BookingDetailScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
             )
         }
 
@@ -104,14 +112,14 @@ fun AppNavigation(
         composable(Routes.MAP) {
             MapScreen(
                 onBookingClick = { id -> navController.navigate(Routes.bookingDetailPath(id)) },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
             )
         }
 
         // ── Flutter Service Catalogue ─────────────────────────────────────────
         composable(Routes.FLUTTER_CATALOGUE) {
             FlutterCatalogueScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
             )
         }
     }

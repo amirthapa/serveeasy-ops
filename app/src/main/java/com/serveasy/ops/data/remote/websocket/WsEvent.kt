@@ -5,5 +5,5 @@ import com.google.gson.JsonNull
 
 data class WsEvent(
     val type: String = "",
-    val data: JsonElement = JsonNull.INSTANCE
+    val data: JsonElement = JsonNull.INSTANCE,
 )

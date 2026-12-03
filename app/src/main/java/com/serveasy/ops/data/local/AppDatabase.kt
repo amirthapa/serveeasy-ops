@@ -12,10 +12,11 @@ import com.serveasy.ops.data.local.entity.PendingActionEntity
 @Database(
     entities = [BookingEntity::class, PendingActionEntity::class],
     version = 1,
-    exportSchema = false
+    exportSchema = false,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookingDao(): BookingDao
+
     abstract fun pendingActionDao(): PendingActionDao
 }

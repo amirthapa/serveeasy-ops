@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
-/// EventChannel bridge — the native side streams connectivity status and the
-/// live pending-booking count into this Flutter header widget.
+/// EventChannel bridge — the native side streams connectivity status, the
+/// live pending-booking count, and the host app's dark-mode preference.
 class ConnectivityChannel {
   static const _channel = EventChannel('serveeasy/connectivity');
 
@@ -11,6 +11,7 @@ class ConnectivityChannel {
       return ConnectivityStatus(
         connected: map['connected'] as bool? ?? true,
         pendingCount: map['pendingCount'] as int? ?? 0,
+        isDark: map['isDark'] as bool? ?? false,
       );
     });
   }
@@ -19,9 +20,11 @@ class ConnectivityChannel {
 class ConnectivityStatus {
   final bool connected;
   final int pendingCount;
+  final bool isDark;
 
   const ConnectivityStatus({
     required this.connected,
     required this.pendingCount,
+    this.isDark = false,
   });
 }

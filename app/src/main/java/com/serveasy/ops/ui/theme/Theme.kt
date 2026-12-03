@@ -6,23 +6,25 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LightColorScheme = lightColorScheme(
-    primary           = Blue40,
-    secondary         = BlueGrey40,
-    tertiary          = Orange40,
-    primaryContainer  = Blue80,
-    secondaryContainer = BlueGrey80,
-    tertiaryContainer = Orange80
-)
+private val LightColorScheme =
+    lightColorScheme(
+        primary = Blue40,
+        secondary = BlueGrey40,
+        tertiary = Orange40,
+        primaryContainer = Blue80,
+        secondaryContainer = BlueGrey80,
+        tertiaryContainer = Orange80,
+    )
 
-private val DarkColorScheme = darkColorScheme(
-    primary           = Blue80,
-    secondary         = BlueGrey80,
-    tertiary          = Orange80,
-    primaryContainer  = Blue40,
-    secondaryContainer = BlueGrey40,
-    tertiaryContainer = Orange40
-)
+private val DarkColorScheme =
+    darkColorScheme(
+        primary = Blue80,
+        secondary = BlueGrey80,
+        tertiary = Orange80,
+        primaryContainer = Blue40,
+        secondaryContainer = BlueGrey40,
+        tertiaryContainer = Orange40,
+    )
 
 /**
  * App-wide Material 3 theme.
@@ -34,13 +36,13 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun ServeEasyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        content = content
+        content = content,
     )
 }
